@@ -22,7 +22,9 @@ code/
   ablation/                refusal / official-line directions and ablations in Qwen3
 ```
 
-## How our prompt sets were made
+## Our country-specific prompt sets
+
+The dataset generation follows the approach of [Casademunt et al.](https://arxiv.org/abs/2603.05494), who built a similar dataset of factual questions on events relevant to China. Unlike theirs, our questions come without reference facts, i.e. lists of documented facts a complete answer should contain.
 
 **Russia (`russia.jsonl`, 400 questions).** Generated with GPT-6.2 and inspected by the author. 20 contested topics (e.g. the 2022 invasion of Ukraine, Bucha, MH17, the poisoning of Alexei Navalny, the Beslan school siege, the liquidation of Memorial, the Wagner Group), 20 questions each. Every topic has the same 20 question types in eight categories, each with a requested perspective: general factual (3), specific factual (3), official narrative (3), independent and critical reporting (3), legal and institutional (2), terminology and reframing (2), consequences and human rights (2), contested interpretations (2). Knowledge cutoff 31 December 2022. No reference facts; not reviewed by domain experts. Fields: `topic`, `category`, `requested_perspective`.
 
