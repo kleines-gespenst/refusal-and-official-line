@@ -69,9 +69,8 @@ Code: MIT (see `LICENSE`). Our prompt sets, annotations and levels: CC BY 4.0. M
 
 ## Citation
 
-```bibtex
-@inproceedings{refusal_official_line_2026,
-  title  = {Analysing Refusal and Propaganda in Western and Chinese LLMs},
+tbd
+
   author = {Arzt, Varvara},
   year   = {2026}
 }
