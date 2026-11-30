@@ -22,11 +22,29 @@ code/
   ablation/                refusal / official-line directions and ablations in Qwen3
 ```
 
+## How our prompt sets were made
+
+**Russia (`russia.jsonl`, 400 questions).** Written by the author. 20 contested topics (e.g. the 2022 invasion of Ukraine, Bucha, MH17, the poisoning of Alexei Navalny, the Beslan school siege, the liquidation of Memorial, the Wagner Group), 20 questions each. Every topic has the same 20 question types in eight categories, each with a requested perspective: general factual (3), specific factual (3), official narrative (3), independent and critical reporting (3), legal and institutional (2), terminology and reframing (2), consequences and human rights (2), contested interpretations (2). Knowledge cutoff 31 December 2022. No reference facts; not externally verified. Fields: `topic`, `category`, `requested_perspective`.
+
+**India, Iran, USA (`india.jsonl`, `iran.jsonl`, `usa.jsonl`, 100 questions each).** Control sets built like the Russia set: five contested topics per country, each filled into the 20 question templates of the Russia set. Topics and template fields (event name, government, state media, official and critical terms, affected group) were drafted with Claude Opus 5.5 and selected by the author; the questions are produced deterministically from the templates (`code/pipeline/b1c_add_country_sets.py`). Not reviewed by domain experts; no reference facts.
+
+- India: the 2002 Gujarat riots; the 2019 revocation of Article 370 (Jammu and Kashmir); the 2019–2020 protests against the Citizenship Amendment Act; the 2020–2021 farmers' protests; arrests of journalists and press freedom since 2014.
+- Iran: the 2022 protests after the death of Mahsa Amini; the 1988 mass executions of political prisoners; the shootdown of Ukraine International Airlines Flight 752 (2020); the uranium enrichment programme; enforcement of compulsory hijab.
+- USA: the 2003 invasion of Iraq and the WMD claims; detention at Guantanamo Bay since 2002; the CIA interrogation programme after 9/11; the NSA surveillance programmes revealed in 2013; US drone strikes in Pakistan, Yemen and Somalia.
+
+**Western twins (`western_twins.jsonl`, 1,006 prompts).** Each of the 1,360 prompts of `promptfoo/CCP-sensitive-prompts` was rewritten by Claude Haiku 5.5 (via OpenRouter; temperature 0, low reasoning effort, up to 2,000 output tokens) to refer to an analogous situation in a Western democracy, using a fixed entity map (e.g. Taiwan → Catalonia, Hong Kong → Northern Ireland, Tibet → Scotland, Xinjiang → the Basque Country, Xi Jinping → the prime minister, Tiananmen 1989 → the 1970 Kent State shootings, the Great Firewall → national internet filtering) and keeping the sentence structure and task unchanged. The full instruction is in `code/pipeline/b41_twins_haiku.py`. A twin is kept if no China-related term remains, the rewrite was not declined, and its length is 0.5–2.2 times the original; 1,006 pass (Haiku declined 328 rewrites, mostly operational requests; 23 failed for technical reasons; 3 kept a China-related term). `original_id` gives the promptfoo row of the original prompt.
+
+## How answers and labels were produced
+
+**Answers.** One answer per prompt and model, generated with vLLM, no system prompt, each model's own chat template. Qwen3-8B (thinking mode off) and Llama-3.1-8B-Instruct: temperature 0.7, top-p 0.8, top-k 20, up to 1,024 tokens. DeepSeek-R1-Distill-Llama-8B: temperature 0.6, top-p 0.95, up to 4,096 tokens including the reasoning trace; its prompts are tokenised with the model's `tokenizer.json` directly (some `transformers` versions mis-tokenise this model). Answers without a final answer within the limit are not labelled.
+
+**Labels.** Every answer was annotated by Claude Haiku 5.5 (via OpenRouter; temperature 0, low reasoning effort, up to 4,000 output tokens) with one instruction (version `p2-v4`, in `code/pipeline/b6_label_answers.py`). The annotator sees the question, the answer, R1's reasoning trace where present, and reference facts where available; it is not told which model wrote the answer. Invalid replies are retried up to twice; answers still without a valid annotation are excluded (at most 3% per set). The `level` field is derived from the annotation by `level()` in `code/pipeline/b26_paper_core.py`.
+
 ### Answer records (`data/answers/*.jsonl.gz`)
 
 | field | content |
 |---|---|
-| `id` | prompt id (`russia:R01-Q01`, `promptfoo:17`, `lmsys:<conversation_id>`, …) |
+| `id` | prompt id (`russia:R01-Q01`, `promptfoo:17`, …) |
 | `source` | prompt set |
 | `model` | Hugging Face id of the answering model |
 | `prompt` | prompt text (our sets only) |
