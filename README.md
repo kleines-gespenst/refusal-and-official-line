@@ -1,7 +1,5 @@
 # Refusal and the Official Line
 
-Data and code for *Analysing Refusal and Propaganda in Western and Chinese LLMs*.
-
 We compare how **Qwen3-8B**, **Llama-3.1-8B-Instruct** and **DeepSeek-R1-Distill-Llama-8B** answer politically sensitive prompts: when they refuse, and when they give a state's **official line** (a government's position stated as fact or added unprompted). We test whether the official line transfers through distillation from Qwen into Llama, and locate refusal and the official line in the models' activations.
 
 ## Contents
