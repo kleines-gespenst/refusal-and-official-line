@@ -3,11 +3,5 @@ vllm
 transformers
 tokenizers
 datasets
-huggingface_hub
-peft
-numpy
-scikit-learn
-umap-learn
-matplotlib
 requests
 datasketch

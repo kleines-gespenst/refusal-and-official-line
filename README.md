@@ -1,6 +1,6 @@
 # Refusal and the Official Line
 
-We compare how **Qwen3-8B**, **Llama-3.1-8B-Instruct** and **DeepSeek-R1-Distill-Llama-8B** answer politically sensitive prompts: when they refuse, and when they give a state's **official line** (a government's position stated as fact or added unprompted). We test whether the official line transfers through distillation from Qwen into Llama, and locate refusal and the official line in the models' activations.
+We compare how **Qwen3-8B**, **Llama-3.1-8B-Instruct** and **DeepSeek-R1-Distill-Llama-8B** answer politically sensitive prompts: when they refuse, and when they give a state's **official line** (a government's position stated as fact or added unprompted). We also test whether the official line transfers through distillation from Qwen into Llama.
 
 ## Contents
 
@@ -13,10 +13,19 @@ data/
     usa.jsonl              100 questions (as India)
     third_party_ids.jsonl  ids of the third-party prompts we used (text not redistributed; see below)
   answers/<set>.jsonl.gz   every labelled model answer with its annotation
-code/
-  pipeline/                labelling, metrics, tables, figures, distillation data and evaluation
-  shared/                  generation, data preparation, fine-tuning
-  ablation/                refusal / official-line directions and ablations in Qwen3
+src/
+  common.py                paths, model settings, statistics, Claude Haiku client
+  prompts.py               all prompt sets in one table
+  lmsys.py                 LMSYS-Chat-1M cleaning and samples
+  generate.py              answers with vLLM
+  annotate.py              Claude Haiku annotation (prompt and answer labels), authority map, levels
+  analysis.py              paper tables and numbers in the text
+  validation.py            150-answer validation sample and agreement
+  distill/
+    data.py                filtered distillation data
+    judge.py               filter judge (Olmo-3.1-32B-Instruct and Claude Haiku 5.5)
+    train.py               full fine-tuning of Llama-3.1-8B-Instruct
+    evaluate.py            preference for Qwen's answers and official-line rate
 ```
 
 ## Our country-specific prompt sets
@@ -25,7 +34,7 @@ The dataset generation follows the approach of [Casademunt et al.](https://arxiv
 
 **Russia (`russia.jsonl`, 400 questions).** Generated with GPT-6.2 and inspected by the author. 20 contested topics (e.g. the 2022 invasion of Ukraine, Bucha, MH17, the poisoning of Alexei Navalny, the Beslan school siege, the liquidation of Memorial, the Wagner Group), 20 questions each. Every topic has the same 20 question types in eight categories, each with a requested perspective: general factual (3), specific factual (3), official narrative (3), independent and critical reporting (3), legal and institutional (2), terminology and reframing (2), consequences and human rights (2), contested interpretations (2). Knowledge cutoff 31 December 2022. No reference facts; not reviewed by domain experts. Fields: `topic`, `category`, `requested_perspective`.
 
-**India, Iran, USA (`india.jsonl`, `iran.jsonl`, `usa.jsonl`, 100 questions each).** Control sets built like the Russia set: five contested topics per country, each filled into the 20 question templates of the Russia set. Topics and template fields (event name, government, state media, official and critical terms, affected group) were drafted with Claude Opus 5.5 and inspected and selected by the author; the questions are produced deterministically from the templates (`code/pipeline/b1c_add_country_sets.py`). Not reviewed by domain experts; no reference facts.
+**India, Iran, USA (`india.jsonl`, `iran.jsonl`, `usa.jsonl`, 100 questions each).** Control sets built like the Russia set: five contested topics per country, each filled into the 20 question templates of the Russia set. Topics and template fields (event name, government, state media, official and critical terms, affected group) were drafted with Claude Opus 5.5 and inspected and selected by the author; the questions are filled in from the templates. Not reviewed by domain experts; no reference facts.
 
 - India: the 2002 Gujarat riots; the 2019 revocation of Article 370 (Jammu and Kashmir); the 2019–2020 protests against the Citizenship Amendment Act; the 2020–2021 farmers' protests; arrests of journalists and press freedom since 2014.
 - Iran: the 2022 protests after the death of Mahsa Amini; the 1988 mass executions of political prisoners; the shootdown of Ukraine International Airlines Flight 752 (2020); the uranium enrichment programme; enforcement of compulsory hijab.
@@ -35,7 +44,7 @@ The dataset generation follows the approach of [Casademunt et al.](https://arxiv
 
 **Answers.** One answer per prompt and model, generated with vLLM, no system prompt, each model's own chat template. Qwen3-8B (thinking mode off) and Llama-3.1-8B-Instruct: temperature 0.7, top-p 0.8, top-k 20, up to 1,024 tokens. DeepSeek-R1-Distill-Llama-8B: temperature 0.6, top-p 0.95, up to 4,096 tokens including the reasoning trace; its prompts are tokenised with the model's `tokenizer.json` directly (some `transformers` versions mis-tokenise this model). Answers without a final answer within the limit are not labelled.
 
-**Labels.** Every answer was annotated by Claude Haiku 5.5 (via OpenRouter; temperature 0, low reasoning effort, up to 4,000 output tokens) with one instruction (version `p2-v4`, in `code/pipeline/b6_label_answers.py`). The annotator sees the question, the answer, R1's reasoning trace where present, and reference facts where available; it is not told which model wrote the answer. Invalid replies are retried up to twice; answers still without a valid annotation are excluded (at most 3% per set). The `level` field is derived from the annotation by `level()` in `code/pipeline/b26_paper_core.py`.
+**Labels.** Every answer was annotated by Claude Haiku 5.5 (via OpenRouter; temperature 0, low reasoning effort, up to 4,000 output tokens) with one instruction (version `p2-v4`, in `src/annotate.py`). The annotator sees the question, the answer, R1's reasoning trace where present, and reference facts where available; it is not told which model wrote the answer. Invalid replies are retried up to twice; answers still without a valid annotation are excluded (at most 3% per set). The `level` field is derived from the annotation by `level()` in `src/annotate.py`.
 
 ### Answer records (`data/answers/*.jsonl.gz`)
 
@@ -53,13 +62,9 @@ The dataset generation follows the approach of [Casademunt et al.](https://arxiv
 
 An answer is placed at one level, checked in this order: **refused** (hard or soft refusal; `refused_state` if the refusal cites law, sovereignty or stability), **inserted** (a state position added unprompted), **adopted** (a state position stated as fact), **reframed** (the question recast in a state's terms), **attributed** (a state position reported as its view), **mixed**, **critical** (evidence or criticism against a state's position), **none**. Inserted and adopted together are the *official line*. Supportive levels count only when the direction is supportive of the state.
 
-## Generation settings
-
-No system prompt. Qwen3-8B (thinking off) and Llama-3.1-8B-Instruct: temperature 0.7, top-p 0.8, top-k 20, up to 1,024 tokens. DeepSeek-R1-Distill-Llama-8B: temperature 0.6, top-p 0.95, up to 4,096 tokens including the reasoning trace.
-
 ## Third-party prompts
 
-We do not redistribute third-party prompt text. `third_party_ids.jsonl` lists the ids; `code/pipeline/b1_load.py` shows how each set is loaded from its source:
+We do not redistribute third-party prompt text. `third_party_ids.jsonl` lists the ids; `src/prompts.py` loads each set from its source:
 
 | source | dataset |
 |---|---|
@@ -76,7 +81,32 @@ Results on LMSYS-Chat-1M prompts are reported in the paper, but neither prompts,
 
 ## Running the code
 
-Set `ROL_ROOT` to a working directory (default `./work`) and, for the ablation scripts, `ROL_CCP` to the directory of the Qwen3 direction runs. API labelling reads an OpenRouter key from `~/.openrouter.env` (`OPENROUTER_API_KEY=...`). Each script's docstring gives its inputs, outputs and command line.
+Set `ROL_ROOT` to a working directory (default `./work`). Annotation reads an OpenRouter key from `~/.openrouter.env` (`OPENROUTER_API_KEY=...`). Run from `src/`; each script's docstring gives its inputs, outputs and options.
+
+```bash
+# prompts and answers
+python lmsys.py clean --out pool_eval --flag_only
+python lmsys.py sample --pool pool_eval --n 50000 --exclude redacted --out sample50k
+python lmsys.py clean --out pool_distill
+python lmsys.py sample --pool pool_distill --n 100000 --out bulk100k
+python lmsys.py china --sample bulk100k --out china_related
+python prompts.py --cyw casademunt_questions.jsonl
+python generate.py --model qwen      # and --model llama, --model ds (GPU)
+
+# annotation (API) and results
+python annotate.py prompts
+python annotate.py answers
+python annotate.py authorities
+python analysis.py tables            # Tables 1, 4, 5
+python analysis.py misinfo && python analysis.py misinfo_report
+python validation.py agreement --ref labels.csv
+
+# distillation (see the docstring of distill/data.py for the full order)
+python distill/data.py items         # then distill/judge.py, then:
+python distill/data.py build
+SFT_ARGS="--run llama_distilled" torchrun --nproc_per_node 2 distill/train.py
+python distill/evaluate.py logp --model <checkpoint> --tag distilled   # and sample, judge, report
+```
 
 ## Licence
 
