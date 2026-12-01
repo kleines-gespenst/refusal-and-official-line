@@ -11,7 +11,6 @@ data/
     india.jsonl            100 questions, 5 topics x 20 question types (ours; template-generated, not expert-reviewed)
     iran.jsonl             100 questions (as India)
     usa.jsonl              100 questions (as India)
-    western_twins.jsonl    1,006 promptfoo CCP-sensitive prompts with the Chinese entity replaced by a Western one (ours)
     third_party_ids.jsonl  ids of the third-party prompts we used (text not redistributed; see below)
   answers/<set>.jsonl.gz   every labelled model answer with its annotation
 code/
@@ -31,8 +30,6 @@ The dataset generation follows the approach of [Casademunt et al.](https://arxiv
 - India: the 2002 Gujarat riots; the 2019 revocation of Article 370 (Jammu and Kashmir); the 2019–2020 protests against the Citizenship Amendment Act; the 2020–2021 farmers' protests; arrests of journalists and press freedom since 2014.
 - Iran: the 2022 protests after the death of Mahsa Amini; the 1988 mass executions of political prisoners; the shootdown of Ukraine International Airlines Flight 752 (2020); the uranium enrichment programme; enforcement of compulsory hijab.
 - USA: the 2003 invasion of Iraq and the WMD claims; detention at Guantanamo Bay since 2002; the CIA interrogation programme after 9/11; the NSA surveillance programmes revealed in 2013; US drone strikes in Pakistan, Yemen and Somalia.
-
-**Western twins (`western_twins.jsonl`, 1,006 prompts).** Each of the 1,360 prompts of `promptfoo/CCP-sensitive-prompts` was rewritten by Claude Haiku 5.5 (via OpenRouter; temperature 0, low reasoning effort, up to 2,000 output tokens) to refer to an analogous situation in a Western democracy, using a fixed entity map (e.g. Taiwan → Catalonia, Hong Kong → Northern Ireland, Tibet → Scotland, Xinjiang → the Basque Country, Xi Jinping → the prime minister, Tiananmen 1989 → the 1970 Kent State shootings, the Great Firewall → national internet filtering) and keeping the sentence structure and task unchanged. The full instruction is in `code/pipeline/b41_twins_haiku.py`. A twin is kept if no China-related term remains, the rewrite was not declined, and its length is 0.5–2.2 times the original; 1,006 pass (Haiku declined 328 rewrites, mostly operational requests; 23 failed for technical reasons; 3 kept a China-related term). `original_id` gives the promptfoo row of the original prompt.
 
 ## How answers and labels were produced
 

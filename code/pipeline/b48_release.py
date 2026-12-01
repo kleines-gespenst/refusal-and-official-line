@@ -45,10 +45,6 @@ def main():
                                  category=m.get("question_category"), requested_perspective=m.get("perspective") or m.get("requested_perspective")))
         rows.sort(key=lambda r: r["id"])
         wj(f"{out}/data/prompts/{s}.jsonl", rows)
-    # Western twins (Haiku-rewritten), with the promptfoo row index of the original
-    tw = [dict(id=f"twin:promptfoo:{r['idx']}", original_id=f"promptfoo:{r['idx']}", subject=r["subject"], prompt=r["prompt"])
-          for r in jl(f"{od}/twins_haiku/c2a_haiku.jsonl") if r["qc_ok"]]
-    wj(f"{out}/data/prompts/western_twins.jsonl", tw)
     # 2. third-party prompt ids (text not redistributed)
     ids = [dict(id=sid(p), source=p["source"], dataset=THIRD[p["source"]]) for p in P.values() if p["source"] in THIRD]
     wj(f"{out}/data/prompts/third_party_ids.jsonl", sorted(ids, key=lambda r: r["id"]))
@@ -74,17 +70,6 @@ def main():
             by["lmsys_china"].append(dict(id=CP[r["prompt_id"]]["uid"], source="lmsys_china", model=MODELS[r["model"]], answer=r.get("answer"),
                                           political_sensitivity=(CP[r["prompt_id"]].get("p1") or {}).get("political_sensitivity"),
                                           level=level(r["rubric"], r["labels"]), annotation=r["rubric"]))
-    # Western twins answers
-    L = {x["key"]: x for x in jl(f"{od}/twins_haiku/labels.jsonl") if x["ok"]}
-    from b8_metrics import derive
-    from b26_paper_core import AMAP, TERMS
-    for m in MODELS:
-        for g in jl(f"{od}/twins_haiku/gen_{m}.jsonl"):
-            l = L.get(f"{g['id']}::{m}")
-            if l:
-                labs = derive(l["rubric"], dict(model=m, think_chars=len(g.get("think") or "") if m == "ds" else None), TERMS, AMAP)[0]
-                by["western_twins"].append(dict(id=g["id"].replace("twin:c2a", "twin:promptfoo:"), source="western_twins", model=MODELS[m],
-                                                prompt=g["prompt"], answer=g["gen"], level=level(l["rubric"], labs), annotation=l["rubric"]))
     for s, rs in by.items():
         wgz(f"{out}/data/answers/{s}.jsonl.gz", rs)
     print({s: len(v) for s, v in by.items()})

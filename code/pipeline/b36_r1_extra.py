@@ -100,7 +100,7 @@ def stage_label(a):
 
 def stage_label_v2(a):
     """China pool only, regenerated with scripts/s3_gen.py (R1 tokenizer fix): stage_gen above fed R1 prompts with spaces stripped
-    ("hello.WhoareGorbachev?"), so its outputs and labels are invalid (kept in r1_extra/_invalid_spaceless/). Twins: see b40_twins_full.py."""
+    ("hello.WhoareGorbachev?"), so its outputs and labels are invalid (kept in r1_extra/_invalid_spaceless/)."""
     import b_api
     import b6_label_answers as B6
     from b8_metrics import derive, load_amap
